@@ -1,0 +1,532 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Booking Admin Dashboard</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    min-height: 100vh;
+    font-family: Arial, Helvetica, sans-serif;
+    background: #101116;
+    color: #f7f7f8;
+    padding: 30px 20px;
+}
+
+.container {
+    width: 100%;
+    max-width: 1100px;
+    margin: 40px auto;
+}
+
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    margin-bottom: 30px;
+}
+
+h1 {
+    font-size: 27px;
+}
+
+.subtitle {
+    color: #a5a5ad;
+    margin-top: 8px;
+    font-size: 14px;
+}
+
+.card {
+    background: #191a1f;
+    border: 1px solid #303139;
+    border-radius: 12px;
+    padding: 25px;
+    margin-bottom: 22px;
+}
+
+.login-card {
+    max-width: 430px;
+    margin: 80px auto;
+}
+
+.login-card h1 {
+    margin-bottom: 25px;
+}
+
+label {
+    display: block;
+    margin: 18px 0 9px;
+    font-weight: bold;
+}
+
+input {
+    width: 100%;
+    height: 48px;
+    border: 1px solid #55565d;
+    border-radius: 8px;
+    background: #202127;
+    color: white;
+    padding: 0 13px;
+    font-size: 15px;
+    outline: none;
+}
+
+input:focus {
+    border-color: #aaa;
+}
+
+button {
+    border: none;
+    border-radius: 8px;
+    padding: 13px 18px;
+    background: #eeeeee;
+    color: #171717;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+button:hover {
+    opacity: .85;
+}
+
+.login-btn {
+    width: 100%;
+    margin-top: 23px;
+}
+
+.logout-btn {
+    background: #303139;
+    color: white;
+}
+
+.toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+}
+
+.toolbar input {
+    max-width: 350px;
+}
+
+.stats {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #aaaab3;
+    font-size: 14px;
+}
+
+.stats strong {
+    color: white;
+    font-size: 22px;
+}
+
+.table-wrapper {
+    overflow-x: auto;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 650px;
+}
+
+th, td {
+    text-align: left;
+    padding: 17px 14px;
+    border-bottom: 1px solid #303139;
+    font-size: 14px;
+}
+
+th {
+    color: #aaaab3;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: .5px;
+}
+
+td {
+    color: #eeeeef;
+}
+
+.empty {
+    text-align: center;
+    color: #aaaab3;
+    padding: 35px;
+}
+
+.message {
+    margin-top: 15px;
+    color: #ffaaaa;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.hidden {
+    display: none;
+}
+
+@media (max-width: 600px) {
+    body {
+        padding: 15px;
+    }
+
+    .container {
+        margin: 20px auto;
+    }
+
+    .header {
+        align-items: flex-start;
+    }
+
+    h1 {
+        font-size: 22px;
+    }
+
+    .card {
+        padding: 18px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<!-- ADMIN LOGIN -->
+<div class="container" id="loginSection">
+    <div class="card login-card">
+
+        <h1>Admin Login</h1>
+        <p class="subtitle">Sign in to view booking submissions.</p>
+
+        <form id="loginForm">
+
+            <label for="adminEmail">Admin Email</label>
+            <input
+                type="email"
+                id="adminEmail"
+                placeholder="Enter admin email"
+                required
+            >
+
+            <label for="adminPassword">Password</label>
+            <input
+                type="password"
+                id="adminPassword"
+                placeholder="Enter admin password"
+                required
+            >
+
+            <button type="submit" class="login-btn">
+                Login
+            </button>
+
+            <p class="message" id="loginMessage"></p>
+
+        </form>
+    </div>
+</div>
+
+<!-- ADMIN DASHBOARD -->
+<div class="container hidden" id="dashboardSection">
+
+    <div class="header">
+        <div>
+            <h1>Booking Dashboard</h1>
+            <p class="subtitle">Manage and view booking submissions.</p>
+        </div>
+
+        <button class="logout-btn" id="logoutBtn">
+            Logout
+        </button>
+    </div>
+
+    <div class="card">
+
+        <div class="toolbar">
+
+            <div class="stats">
+                Total submissions:
+                <strong id="totalBookings">0</strong>
+            </div>
+
+            <input
+                type="search"
+                id="searchInput"
+                placeholder="Search contact or Booking ID..."
+            >
+
+            <button id="refreshBtn">Refresh</button>
+
+        </div>
+
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Username / Email / Phone</th>
+                        <th>Booking ID</th>
+                        <th>Date Submitted</th>
+                    </tr>
+                </thead>
+
+                <tbody id="bookingTable">
+                    <tr>
+                        <td colspan="4" class="empty">
+                            Loading bookings...
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <p class="message" id="dashboardMessage"></p>
+
+    </div>
+</div>
+
+<script>
+// =====================================
+// SUPABASE CONFIGURATION
+// =====================================
+
+const SUPABASE_URL =
+    "https://maocfnufpohymosdppuk.supabase.co";
+
+const SUPABASE_ANON_KEY =
+    "sb_publishable_TTXYCpjRA8qQDr_013-k2Q_XDEBbMmk";
+
+const supabaseClient = window.supabase.createClient(
+    SUPABASE_URL,
+    SUPABASE_ANON_KEY
+);
+
+// =====================================
+// ELEMENTS
+// =====================================
+
+const loginSection = document.getElementById("loginSection");
+const dashboardSection = document.getElementById("dashboardSection");
+const loginForm = document.getElementById("loginForm");
+const loginMessage = document.getElementById("loginMessage");
+const dashboardMessage = document.getElementById("dashboardMessage");
+const bookingTable = document.getElementById("bookingTable");
+const searchInput = document.getElementById("searchInput");
+
+let allBookings = [];
+
+// =====================================
+// SHOW / HIDE SECTIONS
+// =====================================
+
+function showDashboard() {
+    loginSection.classList.add("hidden");
+    dashboardSection.classList.remove("hidden");
+}
+
+function showLogin() {
+    dashboardSection.classList.add("hidden");
+    loginSection.classList.remove("hidden");
+}
+
+// =====================================
+// ADMIN LOGIN
+// =====================================
+
+loginForm.addEventListener("submit", async function(e) {
+    e.preventDefault();
+
+    loginMessage.textContent = "Logging in...";
+
+    const email = document.getElementById("adminEmail").value.trim();
+    const password = document.getElementById("adminPassword").value;
+
+    const { error } = await supabaseClient.auth.signInWithPassword({
+        email,
+        password
+    });
+
+    if (error) {
+        loginMessage.textContent = error.message;
+        return;
+    }
+
+    loginMessage.textContent = "";
+    showDashboard();
+    await loadBookings();
+});
+
+// =====================================
+// LOAD BOOKINGS
+// =====================================
+
+async function loadBookings() {
+
+    bookingTable.innerHTML = `
+        <tr>
+            <td colspan="4" class="empty">Loading bookings...</td>
+        </tr>
+    `;
+
+    dashboardMessage.textContent = "";
+
+    const { data, error } = await supabaseClient
+        .from("booking_submissions")
+        .select("id, contact_info, booking_id, created_at")
+        .order("created_at", { ascending: false });
+
+    if (error) {
+        bookingTable.innerHTML = `
+            <tr>
+                <td colspan="4" class="empty">
+                    Could not load bookings.
+                </td>
+            </tr>
+        `;
+
+        dashboardMessage.textContent = error.message;
+        return;
+    }
+
+    allBookings = data || [];
+
+    document.getElementById("totalBookings").textContent =
+        allBookings.length;
+
+    displayBookings(allBookings);
+}
+
+// =====================================
+// DISPLAY BOOKINGS
+// =====================================
+
+function displayBookings(bookings) {
+
+    bookingTable.replaceChildren();
+
+    if (bookings.length === 0) {
+        const row = document.createElement("tr");
+        const cell = document.createElement("td");
+
+        cell.colSpan = 4;
+        cell.className = "empty";
+        cell.textContent = "No booking submissions found.";
+
+        row.appendChild(cell);
+        bookingTable.appendChild(row);
+        return;
+    }
+
+    bookings.forEach(booking => {
+
+        const row = document.createElement("tr");
+
+        const values = [
+            booking.id,
+            booking.contact_info,
+            booking.booking_id,
+            new Date(booking.created_at).toLocaleString()
+        ];
+
+        values.forEach(value => {
+            const cell = document.createElement("td");
+            cell.textContent = value ?? "";
+            row.appendChild(cell);
+        });
+
+        bookingTable.appendChild(row);
+    });
+}
+
+// =====================================
+// SEARCH BOOKINGS
+// =====================================
+
+searchInput.addEventListener("input", function() {
+
+    const search = this.value.toLowerCase().trim();
+
+    const filtered = allBookings.filter(booking => {
+
+        const contact = String(booking.contact_info || "").toLowerCase();
+        const bookingId = String(booking.booking_id || "").toLowerCase();
+
+        return contact.includes(search) ||
+               bookingId.includes(search);
+    });
+
+    displayBookings(filtered);
+});
+
+// =====================================
+// REFRESH
+// =====================================
+
+document.getElementById("refreshBtn")
+    .addEventListener("click", loadBookings);
+
+// =====================================
+// LOGOUT
+// =====================================
+
+document.getElementById("logoutBtn")
+    .addEventListener("click", async function() {
+
+        const { error } = await supabaseClient.auth.signOut();
+
+        if (error) {
+            dashboardMessage.textContent = error.message;
+            return;
+        }
+
+        allBookings = [];
+        loginForm.reset();
+        loginMessage.textContent = "";
+
+        showLogin();
+    });
+
+// =====================================
+// CHECK EXISTING SESSION
+// =====================================
+
+async function checkSession() {
+
+    const { data, error } = await supabaseClient.auth.getSession();
+
+    if (error) {
+        loginMessage.textContent = error.message;
+        return;
+    }
+
+    if (data.session) {
+        showDashboard();
+        await loadBookings();
+    } else {
+        showLogin();
+    }
+}
+
+checkSession();
+
+</script>
+
+</body>
+</html>
